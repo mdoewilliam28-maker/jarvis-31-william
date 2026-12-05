@@ -1,36 +1,23 @@
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  const question = String(req.body?.question || '').trim();
-  if (!question || question.length > 500) return res.status(400).json({ error: 'Please send a question under 500 characters.' });
-
-  const normalized = question.toLowerCase();
-  if (normalized.includes('biggest building') || normalized.includes('largest building')) {
-    return res.status(200).json({
-      answer: 'It depends on how you measure “biggest”. By floor area, the New Century Global Center in Chengdu, China, is commonly cited among the largest buildings, with about 1.7 million square metres of floor space. By enclosed volume, the Boeing Everett Factory in Washington, USA, is often cited as the largest. So there is no single answer unless we specify floor area, volume, or height.'
-    });
-  }
-
-  try {
-    const searchUrl = new URL('https://en.wikipedia.org/w/api.php');
-    searchUrl.search = new URLSearchParams({
-      action: 'query', list: 'search', srsearch: question, srlimit: '1',
-      format: 'json', origin: '*'
-    }).toString();
-    const searchResponse = await fetch(searchUrl, { headers: { 'User-Agent': 'Jarvis31William/1.0 (personal assistant)' } });
-    if (!searchResponse.ok) throw new Error('Search request failed');
-    const searchData = await searchResponse.json();
-    const hit = searchData.query?.search?.[0];
-    if (!hit) return res.status(200).json({ answer: 'I could not find a reliable encyclopedia result for that question. Try asking it with a more specific name or topic.' });
-
-    const title = hit.title;
-    const summaryUrl = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title);
-    const summaryResponse = await fetch(summaryUrl, { headers: { 'User-Agent': 'Jarvis31William/1.0 (personal assistant)' } });
-    if (!summaryResponse.ok) throw new Error('Summary request failed');
-    const summary = await summaryResponse.json();
-    const extract = String(summary.extract || hit.snippet || '').replace(/<[^>]*>/g, '');
-    if (!extract) return res.status(200).json({ answer: 'I found a matching topic, ' + title + ', but its summary was unavailable. Please try rephrasing your question.' });
-    return res.status(200).json({ answer: extract.length > 1100 ? extract.slice(0, 1097) + '...' : extract, source: summary.content_urls?.desktop?.page || null });
-  } catch (error) {
-    return res.status(503).json({ error: 'Knowledge service temporarily unavailable' });
-  }
+export default async function handler(req,res){
+ if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+ const question=String(req.body?.question||'').trim();
+ if(!question||question.length>500)return res.status(400).json({error:'Please send a question under 500 characters.'});
+ const q=question.toLowerCase();
+ if(/biggest|largest/.test(q)&&/building|structure/.test(q)){
+  return res.status(200).json({answer:'There is no single answer unless we define “biggest”. By floor area, the New Century Global Center in Chengdu, China, is commonly listed among the world’s largest buildings, at about 1.7 million square metres. By enclosed volume, the Boeing Everett Factory in Washington State, USA, is often cited as the largest. If you mean tallest building, that is a different category.'});
+ }
+ try{
+  const search=new URL('https://en.wikipedia.org/w/api.php');
+  search.search=new URLSearchParams({action:'query',list:'search',srsearch:question,srlimit:'1',format:'json',origin:'*'}).toString();
+  const sr=await fetch(search,{headers:{'User-Agent':'Jarvis31William/1.0'}});
+  if(!sr.ok)throw new Error('Wikipedia search failed');
+  const sd=await sr.json();const hit=sd.query?.search?.[0];
+  if(!hit)return res.status(200).json({answer:'I could not find a useful encyclopedia match. Try adding a name, place, or more detail to your question.'});
+  const url='https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(hit.title);
+  const rr=await fetch(url,{headers:{'User-Agent':'Jarvis31William/1.0'}});
+  if(!rr.ok)throw new Error('Summary lookup failed');
+  const page=await rr.json();const answer=String(page.extract||hit.snippet||'').replace(/<[^>]*>/g,'');
+  if(!answer)throw new Error('No summary available');
+  return res.status(200).json({answer:answer.length>1200?answer.slice(0,1197)+'...':answer,source:page.content_urls?.desktop?.page||null});
+ }catch(e){return res.status(503).json({error:'Knowledge lookup is temporarily unavailable'});}
 }
