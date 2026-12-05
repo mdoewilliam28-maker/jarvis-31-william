@@ -40,7 +40,7 @@ function localReply(q){
  if(s.includes('time'))return 'The current device time is '+new Date().toLocaleTimeString()+'.';
  if(s.includes('date')||s.includes('day'))return 'Today is '+new Date().toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'.';
  if(s.includes('help'))return 'You can ask me questions, have a conversation, or save a note by starting with “remember”.';
- if(s.startsWith('remember ')){const n=JSON.parse(localStorage.getItem('jarvisNotes')||'[]');n.push(q.slice(9));localStorage.setItem('jarvisNotes',JSON.stringify(n));$('notes').value=n.join('\n');return 'Saved to this device.';}
+ if(s.startsWith('remember ')){const existing=localStorage.getItem('jarvisNoteText')||'';const next=existing?existing+'\n'+q.slice(9):q.slice(9);localStorage.setItem('jarvisNoteText',next);$('notes').value=next;$('saved').textContent='Saved on this device.';return 'Saved to this device.';}
  return null;
 }
 async function onlineReply(q){
@@ -79,7 +79,7 @@ $('handsFree').onclick=()=>{
  else{handsFree=true;$('handsFree').textContent='Turn off hands-free voice';$('voiceStatus').textContent='REQUESTING MICROPHONE…';try{recognition.start();}catch(e){handsFree=false;$('handsFree').textContent='Enable hands-free voice';$('voiceStatus').textContent='TAP ENABLE AGAIN';}}
 };
 $('listen').onclick=()=>{if(handsFree){$('voiceStatus').textContent='HANDS-FREE IS ALREADY ACTIVE';return;}if(!recognition)return;try{recognition.start();}catch(e){$('voiceStatus').textContent='PLEASE WAIT AND TRY AGAIN';}};
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=4',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=5',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 let installPrompt;$('install').hidden=true;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
