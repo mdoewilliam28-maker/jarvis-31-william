@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><meta name="description" content="JARVIS 3.1 personal assistant dashboard">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+<title>JARVIS 3.1 — William Mdoe</title>
+</head>
+<body>
+<header><div class="brand"><span class="mark">J</span><div><b>JARVIS <small>3.1</small></b><span>WILLIAM MDOE EDITION</span></div></div><div class="status"><i></i> SYSTEM READY</div></header>
+<main>
+<section class="hero"><div class="eyebrow">PERSONAL AI INTERFACE</div><h1>Good to see you,<br><em>William.</em></h1><p>Your personal command centre.</p>
+<div class="orb-wrap"><div class="ring r1"></div><div class="ring r2"></div><button id="listen" class="orb" aria-label="Start voice input"><span>J</span></button></div>
+<div id="voiceStatus" class="voice-status">TAP THE CORE TO SPEAK</div></section>
+<section class="panel"><div class="panel-head"><div><span class="eyebrow">CONVERSATION</span><h2>Assistant</h2></div><button id="clear" class="ghost">Clear</button></div><div id="chat" class="chat"><div class="message bot">JARVIS online. I can help with notes, time, and simple commands. Connect an AI service later for advanced answers.</div></div><form id="chatForm"><input id="prompt" autocomplete="off" placeholder="Ask JARVIS something..." aria-label="Message"><button class="send">SEND ↗</button></form></section>
+<section class="grid"><article class="tile"><span class="eyebrow">LOCAL MEMORY</span><h3>Quick notes</h3><textarea id="notes" placeholder="Write a note. It stays on this device."></textarea><button id="saveNote" class="ghost">Save note</button><small id="saved">Stored locally on this device</small></article><article class="tile"><span class="eyebrow">SYSTEM</span><h3 id="clock">--:--</h3><p id="date"></p><p class="muted">Browser-based assistant · Hybrid AI connection not configured</p><button id="install" class="ghost" hidden>Install app</button></article></section>
+</main><footer>JARVIS 3.1 <span>PRIVATE BY DESIGN · LOCAL NOTES</span></footer>
+<script src="app.js"></script>
+</body></html>
