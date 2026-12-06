@@ -1,34 +1,41 @@
 const $=id=>document.getElementById(id);
 const chat=$('chat');
-let preferredVoice=null,handsFree=false,recognition=null,speaking=false,restartTimer=null;
+let preferredVoice=null,handsFree=false,recognition=null,speaking=false,restartTimer=null,speechRun=0;
 let history=[];
-const maleVoiceHints=/\b(male|david|daniel|alex|aaron|arthur|fred|guy|james|oliver|george|mark|tom|rishi|ryan|liam|google uk english male)\b/i;
+const maleVoiceHints=/\b(male|david|daniel|alex|aaron|arthur|fred|guy|james|oliver|george|mark|tom|rishi|ryan|liam|google uk english male|microsoft (david|mark|guy|ryan))\b/i;
 function voices(){return 'speechSynthesis'in window?window.speechSynthesis.getVoices():[];}
 function chooseVoice(){
  const all=voices(),english=all.filter(v=>/^en([_-]|$)/i.test(v.lang));
  const select=$('voiceChoice');if(!select)return;
- const previous=select.value;
+ const previous=localStorage.getItem('jarvisVoiceURI')||select.value;
  select.innerHTML='';
- const auto=document.createElement('option');auto.value='auto';auto.textContent='Automatic male voice';select.append(auto);
+ const auto=document.createElement('option');auto.value='auto';auto.textContent='Automatic — prefer male voice';select.append(auto);
  english.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' — '+v.lang;select.append(o);});
- const male=english.find(v=>maleVoiceHints.test(v.name))||english.find(v=>/male/i.test(v.name));
- preferredVoice=male||english[0]||null;
- if(previous&&[...select.options].some(o=>o.value===previous))select.value=previous;
- else select.value='auto';
- select.onchange=()=>{const chosen=all.find(v=>v.voiceURI===select.value);preferredVoice=select.value==='auto'?(male||english[0]||null):chosen||null;};
+ const namedMale=english.find(v=>maleVoiceHints.test(v.name));
+ const chosen=english.find(v=>v.voiceURI===previous);
+ preferredVoice=chosen||namedMale||english.find(v=>/en-US/i.test(v.lang))||english[0]||null;
+ select.value=chosen?chosen.voiceURI:'auto';
+ select.onchange=()=>{const selected=voices().find(v=>v.voiceURI===select.value);preferredVoice=select.value==='auto'?(namedMale||english.find(v=>/en-US/i.test(v.lang))||english[0]||null):selected||null;if(select.value==='auto')localStorage.removeItem('jarvisVoiceURI');else localStorage.setItem('jarvisVoiceURI',select.value);};
 }
 if('speechSynthesis'in window){chooseVoice();window.speechSynthesis.onvoiceschanged=chooseVoice;}
-function resumeListening(){if(!handsFree||!recognition||speaking)return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{if(handsFree&&!speaking){try{recognition.start();}catch(e){}}},650);}
+function resumeListening(){if(!handsFree||!recognition||speaking||document.visibilityState==='hidden')return;clearTimeout(restartTimer);restartTimer=setTimeout(()=>{if(handsFree&&!speaking){try{recognition.start();}catch(e){}}},700);}
 function speak(text){
- if(!('speechSynthesis'in window))return;
- speaking=true;$('voiceViz').classList.add('active');
+ if(!('speechSynthesis'in window)||!text)return;
+ const run=++speechRun;speaking=true;$('voiceViz').classList.add('active');
  if(handsFree&&recognition){try{recognition.stop();}catch(e){}}
  window.speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(text);u.lang=preferredVoice?.lang||'en-US';
- if(preferredVoice)u.voice=preferredVoice;
- u.rate=.94;u.pitch=.78;
- u.onend=u.onerror=()=>{speaking=false;$('voiceViz').classList.remove('active');resumeListening();};
- window.speechSynthesis.speak(u);
+ const chunks=String(text).match(/[^.!?\n]+[.!?]?|\n+/g)||[String(text)];
+ const queue=[];let part='';
+ for(const raw of chunks){const next=(part+' '+raw).trim();if(next.length>220&&part){queue.push(part);part=raw.trim();}else part=next;}
+ if(part)queue.push(part);
+ let index=0;
+ const finish=()=>{if(run!==speechRun)return;speaking=false;$('voiceViz').classList.remove('active');resumeListening();};
+ const next=()=>{if(run!==speechRun)return;if(index>=queue.length){finish();return;}
+  const u=new SpeechSynthesisUtterance(queue[index++]);u.lang=preferredVoice?.lang||'en-US';if(preferredVoice)u.voice=preferredVoice;u.rate=.92;u.pitch=.82;
+  let settled=false;const done=()=>{if(settled)return;settled=true;if(run===speechRun)next();};
+  u.onend=done;u.onerror=done;window.speechSynthesis.speak(u);
+ };
+ try{window.speechSynthesis.resume();next();}catch(e){finish();}
 }
 function say(text,who='bot',voice=true){
  const d=document.createElement('div');d.className='message '+who;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
@@ -69,7 +76,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
  recognition=new SR();recognition.lang='en-US';recognition.continuous=true;recognition.interimResults=true;
  recognition.onstart=()=>{$('voiceStatus').textContent='LISTENING · SPEAK NATURALLY';$('voiceViz').classList.add('active');};
- recognition.onend=()=>{if(handsFree&&!speaking)resumeListening();else if(!handsFree){$('voiceStatus').textContent='VOICE CHAT OFF';$('voiceViz').classList.remove('active');}};
+ recognition.onend=()=>{if(handsFree&&!speaking){recognition.continuous=true;resumeListening();}else if(!handsFree){$('voiceStatus').textContent='VOICE CHAT OFF';$('voiceViz').classList.remove('active');}};
  recognition.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){handsFree=false;$('handsFree').textContent='Enable hands-free voice';$('voiceStatus').textContent='MICROPHONE PERMISSION NEEDED';}else if(e.error!=='no-speech')$('voiceStatus').textContent='VOICE INPUT PAUSED';};
  recognition.onresult=e=>{let finalText='';for(let i=e.resultIndex;i<e.results.length;i++){const words=e.results[i][0].transcript.trim();$('liveTranscript').textContent=words;if(e.results[i].isFinal)finalText+=words+' ';}if(finalText.trim()){ $('liveTranscript').textContent='';ask(finalText.trim());}};
 }else{$('voiceStatus').textContent='VOICE RECOGNITION NOT SUPPORTED IN THIS BROWSER';$('handsFree').disabled=true;}
@@ -78,7 +85,7 @@ $('handsFree').onclick=()=>{
  if(handsFree){handsFree=false;clearTimeout(restartTimer);try{recognition.stop();}catch(e){}$('handsFree').textContent='Enable hands-free voice';$('voiceStatus').textContent='VOICE CHAT OFF';$('voiceViz').classList.remove('active');}
  else{handsFree=true;$('handsFree').textContent='Turn off hands-free voice';$('voiceStatus').textContent='REQUESTING MICROPHONE…';try{recognition.start();}catch(e){handsFree=false;$('handsFree').textContent='Enable hands-free voice';$('voiceStatus').textContent='TAP ENABLE AGAIN';}}
 };
-$('listen').onclick=()=>{if(handsFree){$('voiceStatus').textContent='HANDS-FREE IS ALREADY ACTIVE';return;}if(!recognition)return;try{recognition.start();}catch(e){$('voiceStatus').textContent='PLEASE WAIT AND TRY AGAIN';}};
+$('listen').onclick=()=>{if(handsFree){$('voiceStatus').textContent='HANDS-FREE IS ALREADY ACTIVE';return;}if(!recognition)return;recognition.continuous=false;$('voiceStatus').textContent='LISTENING · ASK YOUR QUESTION';try{recognition.start();}catch(e){$('voiceStatus').textContent='PLEASE WAIT AND TRY AGAIN';}};
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=6',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 let installPrompt;$('install').hidden=true;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
