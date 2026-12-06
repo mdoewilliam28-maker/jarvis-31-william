@@ -86,7 +86,7 @@ $('handsFree').onclick=()=>{
  else{handsFree=true;$('handsFree').textContent='Turn off hands-free voice';$('voiceStatus').textContent='REQUESTING MICROPHONE…';try{recognition.start();}catch(e){handsFree=false;$('handsFree').textContent='Enable hands-free voice';$('voiceStatus').textContent='TAP ENABLE AGAIN';}}
 };
 $('listen').onclick=()=>{if(handsFree){$('voiceStatus').textContent='HANDS-FREE IS ALREADY ACTIVE';return;}if(!recognition)return;recognition.continuous=false;$('voiceStatus').textContent='LISTENING · ASK YOUR QUESTION';try{recognition.start();}catch(e){$('voiceStatus').textContent='PLEASE WAIT AND TRY AGAIN';}};
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=6',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=7',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 let installPrompt;$('install').hidden=true;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
