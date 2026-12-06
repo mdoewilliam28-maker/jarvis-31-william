@@ -50,9 +50,8 @@ export default async function handler(req, res) {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
-    let upstream;
     try {
-      upstream = await fetch('https://api.openai.com/v1/responses', {
+      const upstream = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -63,24 +62,24 @@ export default async function handler(req, res) {
         }),
         signal: controller.signal
       });
+
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        console.error('OpenAI request failed:', upstream.status, data?.error?.code || 'provider_error');
+        return res.status(502).json({ error: 'The AI provider could not complete the request. Check the API key, account access and billing.' });
+      }
+
+      const answer = (data.output || [])
+        .flatMap(item => item.content || [])
+        .filter(part => part.type === 'output_text')
+        .map(part => part.text)
+        .join('\n').trim();
+
+      if (!answer) return res.status(502).json({ error: 'The AI service returned an empty response.' });
+      return res.status(200).json({ answer });
     } finally {
       clearTimeout(timeout);
     }
-
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      console.error('OpenAI request failed:', upstream.status, data?.error?.code || 'provider_error');
-      return res.status(502).json({ error: 'The AI provider could not complete the request. Check the API key, account access and billing.' });
-    }
-
-    const answer = (data.output || [])
-      .flatMap(item => item.content || [])
-      .filter(part => part.type === 'output_text')
-      .map(part => part.text)
-      .join('\n').trim();
-
-    if (!answer) return res.status(502).json({ error: 'The AI service returned an empty response.' });
-    return res.status(200).json({ answer });
   } catch (error) {
     console.error('AI route error:', error?.name === 'AbortError' ? 'timeout' : (error?.message || 'unknown'));
     return res.status(500).json({ error: 'The AI service is temporarily unavailable. Please try again.' });
