@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   const ip = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'unknown').split(',')[0].trim();
   if (!allowedRequest(ip)) return res.status(429).json({ error: 'Too many requests. Please wait a few minutes and try again.' });
 
-  const key = process.env.OPENAI_API_KEY || process.env.jarvis;
+  const key = process.env.OPENAI_API_KEY || process.env.jarvisproduction || process.env.jarvis;
   if (!key) return res.status(503).json({ error: 'AI service is not configured' });
 
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
